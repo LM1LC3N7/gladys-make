@@ -1,0 +1,200 @@
+[
+  {
+    "name": "cap day off",
+    "file": "src/app.js",
+    "from": "if (this.used(mono, DAY) + 1 > c.maxPerDay) return 'cap_day';",
+    "to": "if (this.used(mono, DAY) > c.maxPerDay) return 'cap_day';"
+  },
+  {
+    "name": "cap month off",
+    "file": "src/app.js",
+    "from": "if (this.used(mono, MONTH) + 1 > c.maxPerMonth) return 'cap_month';",
+    "to": ""
+  },
+  {
+    "name": "burst off",
+    "file": "src/app.js",
+    "from": "if (this.sendsLastMinute(mono) >= MAX_PER_MINUTE) return 'burst';",
+    "to": ""
+  },
+  {
+    "name": "spare budget unbounded (unreadable)",
+    "file": "src/app.js",
+    "from": "if (!readable && this.spareUsed(mono) >= SPARE_RUNS) return 'data_unsafe';",
+    "to": ""
+  },
+  {
+    "name": "spare budget unbounded (save failed)",
+    "file": "src/app.js",
+    "from": "if (this.spareUsed(at) + 1 > SPARE_RUNS) await giveBack('data_unsafe');",
+    "to": ""
+  },
+  {
+    "name": "spare not counted",
+    "file": "src/app.js",
+    "from": "      spareAt = at;\n      this.spare.push(at);",
+    "to": "      spareAt = at;"
+  },
+  {
+    "name": "maybe given back",
+    "file": "src/app.js",
+    "from": "if (err.sent === 'no') this.release(entry, spareAt);",
+    "to": "this.release(entry, spareAt);"
+  },
+  {
+    "name": "no-sent kept",
+    "file": "src/app.js",
+    "from": "if (err.sent === 'no') this.release(entry, spareAt);",
+    "to": "if (false) this.release(entry, spareAt);"
+  },
+  {
+    "name": "IM310 counted as maybe",
+    "file": "src/http.js",
+    "from": "sent: makeCode === 'IM310' ? 'no' : 'maybe',",
+    "to": "sent: 'maybe',"
+  },
+  {
+    "name": "any 429 given back",
+    "file": "src/http.js",
+    "from": "sent: makeCode === 'IM310' ? 'no' : 'maybe',",
+    "to": "sent: 'no',"
+  },
+  {
+    "name": "network before sending = maybe",
+    "file": "src/http.js",
+    "from": "sent: BEFORE_SENDING.test(code) ? 'no' : 'maybe'",
+    "to": "sent: 'maybe'"
+  },
+  {
+    "name": "token refusal ignored",
+    "file": "src/app.js",
+    "from": "if (this.isTokenRefused(token)) return 'token_refused';",
+    "to": ""
+  },
+  {
+    "name": "token never refused on run",
+    "file": "src/app.js",
+    "from": "    if (err.code === 'unauthorized') {\n      this.refuseToken(token);",
+    "to": "    if (err.code === 'unauthorized') {\n      void token;"
+  },
+  {
+    "name": "token refusal: one mark only",
+    "file": "src/app.js",
+    "from": "tokenMark(this.salt, 'b', token) === t.b,",
+    "to": "true,"
+  },
+  {
+    "name": "token in memory compare off",
+    "file": "src/app.js",
+    "from": "if (t.mem) return t.mem === sha256(token);",
+    "to": ""
+  },
+  {
+    "name": "new token not lifting",
+    "file": "src/app.js",
+    "from": "if (before && this.tokenRefusal && before.token !== this.config.token) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "scenario refusal ignored",
+    "file": "src/app.js",
+    "from": "if (this.refused[slot] === `${zone}:${scenarioId}`) return 'scenario_refused';",
+    "to": ""
+  },
+  {
+    "name": "scenario never refused",
+    "file": "src/app.js",
+    "from": "      this.refused[slot] = `${zone}:${scenarioId}`;\n    } else if (err.code === 'rate_limited') {",
+    "to": "    } else if (err.code === 'rate_limited') {"
+  },
+  {
+    "name": "pause ignored",
+    "file": "src/app.js",
+    "from": "if (this.paused(mono)) return `paused_${this.pause.why}`;",
+    "to": ""
+  },
+  {
+    "name": "client pause ignored",
+    "file": "src/app.js",
+    "from": "if (this.clientPaused(slot, mono)) return 'paused_client';",
+    "to": ""
+  },
+  {
+    "name": "client pause from the first",
+    "file": "src/app.js",
+    "from": "if (c.count >= CLIENT_ERRORS) {",
+    "to": "if (c.count >= 1) {"
+  },
+  {
+    "name": "config change ignored",
+    "file": "src/app.js",
+    "from": "return 'config_changed';",
+    "to": "return undefined;"
+  },
+  {
+    "name": "time margin off",
+    "file": "src/app.js",
+    "from": "if (deadline - mono < SEND_MARGIN) return 'time';",
+    "to": ""
+  },
+  {
+    "name": "queue unbounded",
+    "file": "src/app.js",
+    "from": "if (this.waiting >= MAX_QUEUE) throw new NotSent('queue_full');",
+    "to": ""
+  },
+  {
+    "name": "pause unbounded (setPause, the bound every pause goes through)",
+    "file": "src/app.js",
+    "from": "const delay = Math.min(PAUSE_MAX, Math.max(grow ? PAUSE_MIN : 1, ms));",
+    "to": "const delay = Math.max(grow ? PAUSE_MIN : 1, ms);"
+  },
+  {
+    "name": "read pause ignored",
+    "file": "src/app.js",
+    "from": "if (this.monotonic() < this.readPause.untilMono) return { status: 'UNKNOWN', why: 'paused' };",
+    "to": ""
+  },
+  {
+    "name": "follow step repeated",
+    "file": "src/app.js",
+    "from": "FOLLOW_STEPS.findIndex((at, i) => i > item.index && at > elapsed)",
+    "to": "FOLLOW_STEPS.findIndex((at) => at >= elapsed)"
+  },
+  {
+    "name": "sleepers not woken",
+    "file": "src/app.js",
+    "from": "for (const wake of [...this.sleepers]) wake(false);",
+    "to": ""
+  },
+  {
+    "name": "follow timers kept after stop",
+    "file": "src/app.js",
+    "from": "    for (const item of this.followed.values()) this.timers.clearTimeout(item.timer);\n    this.followed.clear();\n    for (const wake",
+    "to": "    for (const wake"
+  },
+  {
+    "name": "token not masked",
+    "file": "src/http.js",
+    "from": "if (token) text = text.split(token).join('***');",
+    "to": ""
+  },
+  {
+    "name": "redirect followed",
+    "file": "src/http.js",
+    "from": "redirect: 'manual',",
+    "to": "redirect: 'follow',"
+  },
+  {
+    "name": "401 not unauthorized",
+    "file": "src/http.js",
+    "from": "if (status === 401) throw new MakeError('unauthorized', opts);",
+    "to": ""
+  },
+  {
+    "name": "old run kept 30 days off",
+    "file": "src/app.js",
+    "from": "if (age >= MONTH) continue;",
+    "to": "if (age >= DAY) continue;"
+  }
+]

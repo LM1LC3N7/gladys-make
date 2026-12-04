@@ -10,14 +10,15 @@ no build step) that runs in its own sandboxed Docker container and talks to
 Gladys through
 [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js),
 its only runtime dependency. It started from the official JavaScript template.
+It runs Make scenarios through the Make API v2.
 
 ## Commands
 
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/app.test.js              # one file
+node --test --test-name-pattern "cap"     # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -31,18 +32,33 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
-.github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
+index.js            SDK wiring only: handlers registered before connect()
+src/app.js          queue, guards (caps, spare budget, pauses, refused token/scenarios), runs, follow-up, /data, status
+src/http.js         the only network code: timeout, User-Agent, token header, bounded body, "may have started"
+src/config.js       strict reading of the configuration (token, zone, scenario ids, caps)
+src/store.js        /data state file (missing vs unreadable, atomic write)
+src/i18n.js         status, button and scene texts (en, fr)
+src/constants.js    manifest keys, bounds, delays
+scripts/mutants.mjs mutation check (scripts/mutants.json)
+scripts/cover.mjs   cover.png
 ```
+
+## Module rules
+
+- Make is called only by the scene action (its run, then the reads of that
+  execution) and by the "Check the scenarios" button: never at start, on a
+  reconnection, on a configuration change, nor by another timer.
+- A run that may have started is never tried again (a run = operations).
+  The caps are reserved AND saved in /data before the request; when /data
+  cannot keep them, only the spare budget (2 runs / 24 h, memory) leaves.
+  Given back only when nothing surely ran (before sending, 429 IM310).
+- A scene runs only the scenario ids of the configuration.
+- No scene trigger: an event at the end of a run would let a scene loop.
+- The API token is a secret: never in a log, a status, /data or a message; a
+  refused token is kept as two 8-bit salted fingerprints; a new token is
+  always tried. A 401/403 on an execution read is never a token refusal.
+- Manifest keys (config, button, scene action, fields, outputs) are forever.
+- Docs, README, TODO.md, i18n follow the code.
 
 ## Rules
 
@@ -52,20 +68,12 @@ test/                             node --test, against the SDK's fake Gladys (in
   devices, their history, scenes and dashboards on them: changing one creates a
   new device and orphans the old one. The same goes for every key users store:
   manifest `config_schema`, `actions`, widget and scene keys, feature keys.
-- **Every feature carries `name`, `min`, `max`, `read_only` and
-  `has_feedback`**, even where they mean nothing: Gladys stores them NOT NULL.
-  `min`/`max` are `0`/`1` for a binary feature, the real range for a numeric
-  one, `0`/`0` for a feature without a range (text, image...). A missing one
-  can pass the publication on a core that does not check it, then fail when
-  the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
-  checks them.
 - **The container rootfs is read-only.** Write only under `/data`, the one
   writable volume. Never log tokens, passwords or API keys.
 - **Versions belong to the Release workflow** (Actions → Release). Never edit
   `version` in `package.json` or in the manifest, nor the `docker_image` tag,
-  by hand — except on the README's hand-pushed tag path, which bumps all three
-  together before tagging. `test/manifest.test.js` checks they agree.
+  by hand — except for a hand-pushed release tag, which bumps all three together
+  before tagging (0.1.0 was set that way when leaving the template). `test/manifest.test.js` checks they agree.
 - **Changelog.** Every user-visible change adds a line under `## [Unreleased]`
   in `CHANGELOG.md` (`### Added`, `Changed`, `Fixed`, `Removed`, `Security`).
   Never write a version heading: the Release workflow moves the section, and it
