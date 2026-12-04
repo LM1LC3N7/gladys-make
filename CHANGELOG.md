@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
 ### Added
 
 - Scene action "Run a Make scenario": one of three scenarios of the
@@ -30,3 +32,6 @@ the notes of the version's GitHub Release.
   after three. The button reads at most once per 10 seconds; the follow-up reads
   nothing with a refused token and shows "follow-up stopped, state unknown" when it
   ends without a final state.
+
+[Unreleased]: https://github.com/LM1LC3N7/gladys-make/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/LM1LC3N7/gladys-make/releases/tag/v0.1.1

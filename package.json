@@ -1,6 +1,6 @@
 {
   "name": "gladys-make",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Make (formerly Integromat) for Gladys Assistant: run a Make scenario from a scene, follow its state and errors. Unofficial.",
   "type": "module",
