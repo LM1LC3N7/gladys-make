@@ -196,5 +196,77 @@
     "file": "src/app.js",
     "from": "if (age >= MONTH) continue;",
     "to": "if (age >= DAY) continue;"
+  },
+  {
+    "name": "sent (6 per minute) not kept in /data",
+    "file": "src/app.js",
+    "from": "      sent: this.sent.map(({ wall }) => wall),",
+    "to": "      sent: [],"
+  },
+  {
+    "name": "client pause not kept in /data",
+    "file": "src/app.js",
+    "from": "      client: Object.fromEntries(",
+    "to": "      client: {},\n      other: Object.fromEntries("
+  },
+  {
+    "name": "MAX_FOLLOWED off",
+    "file": "src/app.js",
+    "from": "while (this.followed.size >= MAX_FOLLOWED) {",
+    "to": "while (this.followed.size >= 1000) {"
+  },
+  {
+    "name": "/data without calls taken as empty",
+    "file": "src/app.js",
+    "from": "!Array.isArray(data.calls) || ",
+    "to": ""
+  },
+  {
+    "name": "/data sent of another type taken as ours",
+    "file": "src/app.js",
+    "from": "(data.sent !== undefined && !Array.isArray(data.sent))",
+    "to": "false"
+  },
+  {
+    "name": "invalid call entry ignored",
+    "file": "src/app.js",
+    "from": "        kept.push({ mono, wall, n: 1 });\n        continue;",
+    "to": "        continue;"
+  },
+  {
+    "name": "no state unknown without execution id",
+    "file": "src/app.js",
+    "from": "    if (!executionId) this.lose(job.slot);",
+    "to": ""
+  },
+  {
+    "name": "no state unknown when the steps end",
+    "file": "src/app.js",
+    "from": "        this.lose(ctx.slot);\n        return;",
+    "to": "        return;"
+  },
+  {
+    "name": "no state unknown on zone change",
+    "file": "src/app.js",
+    "from": "      for (const slot of slots) this.lose(slot);",
+    "to": ""
+  },
+  {
+    "name": "403 pauses only its scenario",
+    "file": "src/app.js",
+    "from": "err.status === 403 ? SLOTS : [slot]",
+    "to": "[slot]"
+  },
+  {
+    "name": "follow-up reads with a refused token",
+    "file": "src/app.js",
+    "from": "      if (this.isTokenRefused(c.token)) return { status: 'UNKNOWN', why: 'token_refused' };\n",
+    "to": ""
+  },
+  {
+    "name": "button without rate bound",
+    "file": "src/app.js",
+    "from": "started - this.lastCheck < CHECK_GAP",
+    "to": "false"
   }
 ]

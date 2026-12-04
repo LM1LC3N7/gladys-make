@@ -23,3 +23,10 @@ the notes of the version's GitHub Release.
   before each request; spare budget of 2 runs per 24 hours when `/data` cannot
   keep the count; no retry of a run that may have started; pauses after a 429
   or a 5xx; a refused token or an unknown scenario no longer used by scenes.
+- A `/data` that is valid JSON without a `calls` list counts as unreadable (spare
+  budget only, never overwritten; delete the file to start again); an unreadable
+  entry counts for 1 run. The spare budget is given back at each module start.
+- A 403 pauses every scenario from the first refusal; other 4xx pause one scenario
+  after three. The button reads at most once per 10 seconds; the follow-up reads
+  nothing with a refused token and shows "follow-up stopped, state unknown" when it
+  ends without a final state.

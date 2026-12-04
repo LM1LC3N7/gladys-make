@@ -313,7 +313,7 @@ test('401 on a run: the token is refused, kept as two 8-bit marks, a new token a
   assert.equal(store.data.token, undefined);
   // A restart with another token than the refused one is tried.
   const d = await setup({
-    store: createMemoryStore({ salt: 'a'.repeat(32), token: { a: '00', b: '00' } }),
+    store: createMemoryStore({ calls: [], salt: 'a'.repeat(32), token: { a: '00', b: '00' } }),
   });
   ok(await d.scene());
 });
@@ -345,7 +345,7 @@ test('a new token is always tried, even when its two marks match the refused one
   assert.equal(restarted.isTokenRefused(twin), true);
   assert.equal(restarted.isTokenRefused(TOKEN2), false);
   // In the app: typing the twin during the run lifts the refusal.
-  const b = await setup({ store: createMemoryStore({ salt, token: marks }) });
+  const b = await setup({ store: createMemoryStore({ calls: [], salt, token: marks }) });
   assert.match(message(await b.scene()), /refused this API token/);
   b.api.token = twin;
   b.app.configUpdated({ ...BASE_CONFIG, api_token: twin });
@@ -442,7 +442,7 @@ test('a run followed in the background: spaced reads, about 18 min at most, neve
     if (count() > before) times.push(Math.round((b.clock.elapsed - start) / SECOND));
   }
   assert.deepEqual(times, [10, 30, 60, 120, 300, 600]);
-  assert.match(lastStatus(b.gladys).message.en, /last run: running/);
+  assert.match(lastStatus(b.gladys).message.en, /last run: follow-up stopped, state unknown/);
   // stop(): the follow-up timers go, nothing is read after.
   ok(await b.scene());
   assert.ok(b.clock.pending > 0, 'a follow-up timer is armed');
@@ -521,11 +521,13 @@ test('the button reads each scenario, never runs one; 401 refuses the token, a s
   assert.equal(text.includes(TOKEN), false);
   // 401: refused; scenes stop; the button may try again and lifts it.
   b.api.token = TOKEN2;
+  await b.wait(10 * SECOND);
   ack = await b.button();
   assert.match(ack.data.message.en, /Make refused the API token \(401\)/);
   assert.equal(b.api.reads().length, 4, 'stops at the first 401');
   assert.match(message(await b.scene({ scenario: '3' })), /refused this API token/);
   b.api.token = TOKEN;
+  await b.wait(10 * SECOND);
   ack = await b.button();
   assert.match(ack.data.message.en, /Scenario 1/);
   ok(await b.scene({ scenario: '3' }));
@@ -540,6 +542,7 @@ test('the button: no token, no scenario, a read pause', async () => {
   b.api.scenario = () => json({}, 429, { 'retry-after': '300' });
   await b.button();
   b.api.scenario = undefined;
+  await b.wait(10 * SECOND);
   const ack = await b.button();
   assert.match(ack.data.message.en, /not read, Make asked to wait \(about 5 min\)/);
   assert.equal(b.api.reads().length, 1);
@@ -651,6 +654,7 @@ test('nothing secret in the logs, the statuses nor /data', async () => {
   await b.scene();
   b.api.run = () => json({}, 401);
   await b.scene();
+  await b.wait(10 * SECOND);
   await b.button();
   b.store.failSave = true;
   await b.scene({ scenario: '2' });
@@ -700,7 +704,7 @@ test('a token read back from /data is refused only when BOTH marks match', async
   }
   assert.ok(half, 'a token sharing the first mark only within 100,000 tries');
   const b = await setup({
-    store: createMemoryStore({ salt, token: marks }),
+    store: createMemoryStore({ calls: [], salt, token: marks }),
     config: { ...BASE_CONFIG, api_token: half },
   });
   b.api.token = half;
@@ -721,8 +725,164 @@ test('a pause read back from /data is bounded; a future date never lasts longer 
   const b = await setup({ store });
   assert.match(lastStatus(b.gladys).message.en, /Make is failing.*about 360 min/);
   await b.wait(6 * HOUR + SECOND);
-  assert.match(lastStatus(b.gladys).message.en, /0 of 10 over 24 hours, 1 of 200 over 30 days/);
+  assert.match(lastStatus(b.gladys).message.en, /2 of 10 over 24 hours, 3 of 200 over 30 days/);
   assert.match(message(await b.scene({ scenario: '2' })), /knew no such scenario/);
   ok(await b.scene());
   assert.equal(b.store.data.refused['3'], undefined);
+});
+
+// --- Review r1 corrections ------------------------------------------------------
+
+test('I1: a /data that is valid JSON but not ours counts as unreadable: spare budget only', async () => {
+  const cap3 = { ...BASE_CONFIG, max_runs_per_day: 3 };
+  for (const content of [{}, { calls: 'garbage' }, { calls: {} }, { calls: [], sent: 'x' }]) {
+    const store = createMemoryStore(content);
+    const b = await setup({ store, config: cap3 });
+    ok(await b.scene());
+    ok(await b.scene());
+    assert.match(message(await b.scene()), /spare budget/, JSON.stringify(content));
+    assert.equal(b.api.runs().length, 2);
+    assert.equal(store.saves, 0, 'never overwritten');
+    assert.match(lastStatus(b.gladys).message.en, /cannot keep the count.*0 run\(s\) left/);
+  }
+  // A missing file is the only legitimate empty state.
+  const b = await setup({ config: cap3 });
+  for (let i = 0; i < 3; i += 1) ok(await b.scene());
+  assert.equal(b.store.data.calls.length, 3);
+});
+
+test('I1: an entry of calls that does not read counts for one run now, never ignored', async () => {
+  const store = createMemoryStore({ calls: [{ wall: 'x', n: 1 }, null, { wall: 5, n: -2 }] });
+  const b = await setup({ store, config: { ...BASE_CONFIG, max_runs_per_day: 4 } });
+  assert.match(lastStatus(b.gladys).message.en, /3 of 4 over 24 hours/);
+  ok(await b.scene());
+  assert.match(message(await b.scene()), /cap of runs over 24 hours/);
+});
+
+test('M1: the status says the spare budget is given back at each start', async () => {
+  const broken = createMemoryStore();
+  broken.unreadable = true;
+  const b = await setup({ store: broken });
+  assert.match(lastStatus(b.gladys).message.en, /2 per module start and per 24 hours/);
+  assert.match(lastStatus(b.gladys).message.fr, /2 par démarrage du module et par 24 heures/);
+});
+
+test('M2: the last minute (6 runs) survives a restart', async () => {
+  const store = createMemoryStore();
+  const cfg = { ...BASE_CONFIG, max_runs_per_day: 100 };
+  const b = await setup({ store, config: cfg });
+  for (let i = 0; i < 6; i += 1) ok(await b.scene());
+  await b.app.stop();
+  const c = await setup({ store, config: cfg, now: b.clock.now() });
+  assert.match(message(await c.scene()), /more than 6 runs in a minute/);
+  assert.equal(c.api.runs().length, 0);
+  await c.wait(MINUTE + SECOND);
+  ok(await c.scene());
+});
+
+test('M2: the pause of a scenario after 3 refusals survives a restart, and the count goes on', async () => {
+  const store = createMemoryStore();
+  const cfg = { ...BASE_CONFIG, max_runs_per_day: 100 };
+  const b = await setup({ store, config: cfg });
+  b.api.run = () => json({}, 400);
+  for (let i = 0; i < 3; i += 1) assert.ok(failed(await b.scene()));
+  await b.app.stop();
+  const c = await setup({ store, config: cfg, now: b.clock.now() });
+  c.api.run = () => json({}, 400);
+  assert.match(message(await c.scene()), /this scenario is paused/);
+  assert.equal(c.api.runs().length, 0);
+  await c.wait(MINUTE + SECOND);
+  assert.match(message(await c.scene()), /Make refused the run/);
+  assert.match(message(await c.scene()), /paused.*about 2 min/, 'the 4th refusal doubles it');
+});
+
+test('M2: at most 5 runs are followed; the oldest is dropped with its timer', async () => {
+  const b = await setup({ config: { ...BASE_CONFIG, max_runs_per_day: 100 } });
+  b.api.execution = () => json({ status: 'RUNNING' });
+  for (let i = 0; i < 6; i += 1) ok(await b.scene());
+  assert.equal(b.app.followed.size, 5);
+  assert.equal(b.app.followed.has('exec0001'), false, 'the oldest is dropped');
+  const before = b.api.reads().length;
+  await b.run(11 * SECOND, 500);
+  assert.equal(
+    b.api.reads().length - before,
+    5,
+    'one read per followed run, none for the dropped one',
+  );
+});
+
+test('M3: a follow-up that stops without a final state says so', async () => {
+  // Never ends: the six steps used.
+  let b = await setup();
+  b.api.execution = () => json({ status: 'RUNNING' });
+  ok(await b.scene());
+  await b.run(20 * MINUTE, 1000);
+  assert.equal(b.app.followed.size, 0);
+  assert.match(
+    lastStatus(b.gladys).message.en,
+    /Scenario 1, last run: follow-up stopped, state unknown\./,
+  );
+  assert.match(lastStatus(b.gladys).message.fr, /suivi arrêté, état inconnu/);
+  // No execution id in the answer.
+  b = await setup();
+  b.api.run = () => new Response('<html>', { status: 200 });
+  ok(await b.scene());
+  await b.wait(0);
+  assert.match(lastStatus(b.gladys).message.en, /last run: follow-up stopped, state unknown/);
+  // The zone changes under a followed run.
+  b = await setup();
+  b.api.execution = () => json({ status: 'RUNNING' });
+  ok(await b.scene());
+  assert.match(lastStatus(b.gladys).message.en, /last run: running/);
+  await b.app.configUpdated({ ...BASE_CONFIG, zone: 'us1' });
+  await b.wait(0);
+  assert.match(lastStatus(b.gladys).message.en, /last run: follow-up stopped, state unknown/);
+  // Dropped as the oldest of six: the slot is still followed by the others, still running.
+  b = await setup({ config: { ...BASE_CONFIG, max_runs_per_day: 100 } });
+  b.api.execution = () => json({ status: 'RUNNING' });
+  for (let i = 0; i < 6; i += 1) ok(await b.scene());
+  assert.match(lastStatus(b.gladys).message.en, /last run: running/);
+});
+
+test('M4: a 403 pauses every scenario from the first refusal; other 4xx count per scenario', async () => {
+  const b = await setup({ config: { ...BASE_CONFIG, scenario_3: '333', max_runs_per_day: 100 } });
+  b.api.run = () => json({ code: 'IM005' }, 403);
+  assert.ok(failed(await b.scene()));
+  for (const scenario of ['1', '2', '3']) {
+    assert.match(message(await b.scene({ scenario })), /this scenario is paused/, scenario);
+  }
+  assert.equal(b.api.runs().length, 1, 'one request, one 403, all paused');
+  assert.equal(lastStatus(b.gladys).connected, false);
+  // A 400 pauses only its scenario, after three.
+  const c = await setup({ config: { ...BASE_CONFIG, max_runs_per_day: 100 } });
+  c.api.run = () => json({}, 400);
+  assert.ok(failed(await c.scene()));
+  assert.ok(failed(await c.scene({ scenario: '2' })));
+  assert.match(
+    message(await c.scene()),
+    /Make refused the run/,
+    'only one 400 so far for scenario 1',
+  );
+});
+
+test('M5: the button reads at most once per 10 seconds; a follow-up never reads with a refused token', async () => {
+  const b = await setup();
+  await b.button();
+  const reads = b.api.reads().length;
+  assert.equal(reads, 2);
+  const ack = await b.button();
+  assert.match(ack.data.message.en, /^Check: one check every 10 seconds/);
+  assert.equal(b.api.reads().length, reads, 'no read');
+  await b.wait(10 * SECOND);
+  await b.button();
+  assert.equal(b.api.reads().length, 2 * reads);
+  // A run followed while the token gets refused: no more reads.
+  const c = await setup();
+  c.api.execution = () => json({ status: 'RUNNING' });
+  ok(await c.scene());
+  c.app.refuseToken(TOKEN);
+  await c.run(15 * MINUTE, 1000);
+  assert.equal(c.api.reads().length, 0);
+  assert.equal(c.app.followed.size, 0);
+  assert.match(lastStatus(c.gladys).message.en, /refused/);
 });

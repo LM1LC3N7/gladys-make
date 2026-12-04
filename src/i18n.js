@@ -14,6 +14,7 @@ const RESULT = {
   WARNING: { en: 'warning', fr: 'avertissement' },
   ERROR: { en: 'error', fr: 'erreur' },
   PAUSED: { en: 'waiting', fr: 'en attente' },
+  UNKNOWN: { en: 'follow-up stopped, state unknown', fr: 'suivi arrêté, état inconnu' },
 };
 
 export const T = {
@@ -80,8 +81,8 @@ export const T = {
       };
     },
     data_unsafe: (left) => ({
-      en: `/data cannot keep the count (unreadable, too slow or not writable): ${left} run(s) left of the spare budget (2 per 24 hours), then nothing is run.`,
-      fr: `/data ne peut pas garder le décompte (illisible, trop lent ou non inscriptible) : encore ${left} lancement(s) du budget de secours (2 par 24 heures), puis plus rien n’est lancé.`,
+      en: `/data cannot keep the count (unreadable, too slow or not writable): ${left} run(s) left of the spare budget (2 per module start and per 24 hours, counted in memory), then nothing is run.`,
+      fr: `/data ne peut pas garder le décompte (illisible, trop lent ou non inscriptible) : encore ${left} lancement(s) du budget de secours (2 par démarrage du module et par 24 heures, comptés en mémoire), puis plus rien n’est lancé.`,
     }),
   },
 
@@ -192,6 +193,10 @@ export const T = {
     },
     server: { en: 'Make failed (5xx)', fr: 'Make en panne (5xx)' },
     timeout: { en: 'Make did not answer in time', fr: "Make n'a pas répondu à temps" },
+    too_soon: {
+      en: 'one check every 10 seconds, try again in a moment',
+      fr: 'une vérification toutes les 10 secondes, réessayez dans un instant',
+    },
     network: { en: 'network error', fr: 'erreur réseau' },
     redirect: { en: 'unexpected redirect', fr: 'redirection inattendue' },
     too_large: { en: 'answer too large', fr: 'réponse trop grande' },

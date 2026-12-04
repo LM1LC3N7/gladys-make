@@ -61,7 +61,15 @@ pas votre mois de facturation Make.
 - **6 lancements par minute** au plus, quels que soient les plafonds.
 - Quand `/data` ne peut pas garder le décompte (illisible, trop lent, ou un enregistrement qui
   échoue), seul un **budget de secours de 2 lancements par 24 heures** part, compté en mémoire ;
-  au-delà, les lancements sont refusés jusqu'à ce que `/data` remarche. Le statut le dit.
+  au-delà, les lancements sont refusés jusqu'à ce que `/data` remarche. Le statut le dit. Ce budget
+  est **rendu à chaque démarrage du module** (il n'est qu'en mémoire) : 2 lancements par démarrage
+  et par 24 heures ; les lancements d'une scène partent d'un clic ou d'une scène, jamais d'une
+  minuterie, donc un redémarrage ne les consomme pas seul.
+- Un `/data` qui est du JSON valide mais **sans liste `calls`** (un fichier d'un autre module, ou
+  abîmé) est traité comme illisible : budget de secours seulement, relu toutes les 10 s, jamais
+  écrasé. Une entrée de `calls` illisible compte pour 1 lancement, jamais ignorée. Pour sortir d'un
+  fichier étranger : supprimez `make-state.json` du dossier `/data` du module (seul un fichier
+  absent est un décompte vide).
 - Un lancement sans réponse claire (délai dépassé, connexion coupée, 5xx) reste compté et **n'est
   pas réessayé** : un second essai pourrait lancer le scénario deux fois. Un refus de Make (une
   réponse 4xx) est compté lui aussi, car la documentation ne dit pas que rien n'a tourné. Le
@@ -80,9 +88,14 @@ pas votre mois de facturation Make.
   pendant le temps donné par Make (`Retry-After`), sinon 60 s doublées à chaque fois, 6 h au plus ;
   gardé au redémarrage.
 - **5xx** : une pause de 60 s, doublée à chaque fois, 6 h au plus.
-- **400, 403, 422** : dès le troisième refus d'affilée d'un scénario, une pause de ce scénario
-  seulement (60 s, doublée, 6 h au plus) ; enregistrer la configuration ou un succès du bouton la
-  lève.
+- **403** (portée manquante, offre sans accès à l'API : la cause est commune au jeton) : dès le
+  premier refus, **tous** les scénarios sont en pause (60 s, doublée, 6 h au plus).
+- **400, 422, 3xx et autres 4xx** : dès le troisième refus d'affilée d'un scénario, une pause de ce
+  scénario seulement (60 s, doublée, 6 h au plus) ; enregistrer la configuration ou un succès du
+  bouton la lève.
+- Le bouton « Vérifier les scénarios » lit au plus **une fois par 10 secondes** ; le suivi d'un
+  lancement ne lit plus rien tant que le jeton est refusé. Un suivi qui s'arrête sans état final
+  (fin des paliers, abandon, zone changée) affiche « suivi arrêté, état inconnu ».
 
 ## Limites
 

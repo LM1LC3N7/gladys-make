@@ -96,6 +96,9 @@ export const PAUSE_MAX = 6 * 60 * 60_000;
 /** Pause of one scenario after 3 refusals (4xx) in a row, doubled on repeat. */
 export const CLIENT_ERRORS = 3;
 
+/** The button reads (3 requests at most) at most once per this time. */
+export const CHECK_GAP = 10_000;
+
 /** The reads of a scene waiting for the end of its run, from the run on. */
 export const WAIT_STEPS = [2_000, 3_000, 4_000, 5_000];
 /** The reads of a run followed in the background (from the run on): about 18 min. */

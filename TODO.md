@@ -51,16 +51,25 @@
   updates the status, in memory.
 - **Caps**: runs over a rolling 24 hours (1 to 1000, 10 by default) and 30 days (1 to 30000, 200 by
   default), plus 6 requests per minute, all counted before the request and saved in /data (no
-  save: spare budget of 2 runs per 24 hours in memory, monotonic clock). Rolling windows on the
+  save: spare budget of 2 runs per 24 hours in memory, monotonic clock). The spare budget is in
+  memory only, so it is given back at each module start (accepted, r1 M1: runs come from scenes,
+  never from a timer, unlike weatherbit whose timer calls drained it on a restart loop; making it
+  stricter would forbid every run with a read-only /data). A /data that is valid JSON without a
+  `calls` list (or with `sent` of another type) is unreadable (spare budget, never overwritten);
+  an unreadable `calls` entry counts for 1 run now. Way out of a foreign file: delete it. Rolling windows on the
   monotonic clock, dated by the wall clock in /data only.
 - **What counts**: everything that left, except a connection refused before sending and a 429
   with `IM310` (documented "no execution was started"). Any other 4xx counts ("Make refused the
   run, counted all the same"): the documentation does not describe them as "not run" (lesson of
   lot 27). Never a retry.
 - **Pauses**: 429 (Retry-After, else 60 s doubled) and 5xx (60 s doubled), 6 h at most, in /data;
-  a scenario after 3 refusals in a row (400, 403, 422, redirect) pauses alone, lifted by saving
+  a scenario after 3 refusals in a row (400, 422, 3xx, other 4xx) pauses alone; a 403 (scope, plan:
+  shared cause) pauses all scenarios from the first one; lifted by saving
   the configuration or a success of the button. Reads (execution, details) have their own pause
   after a 429/5xx, in memory, and never block a run.
+- **Reads**: the button reads at most once per 10 s (3 GETs per click); the follow-up of a run reads
+  nothing with a refused token. A follow-up that ends without a final state sets the result to
+  UNKNOWN ("follow-up stopped, state unknown").
 - **Refused token** (401 on a run or the button only): the SHA-256 of the token in memory during
   the run (a new token is tried even if its marks match), two 8-bit HMAC marks under a random salt
   in /data for a restart (1 in 65,536 to block a new token by chance; the button tries it anyway).

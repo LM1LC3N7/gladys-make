@@ -58,7 +58,14 @@ run uses. The 30-day cap is a rolling 30 days, not your Make billing month.
 - At most **6 runs per minute**, whatever the caps.
 - When `/data` cannot keep the count (unreadable, too slow, or a save failing), only a **spare
   budget of 2 runs per 24 hours** leaves, counted in memory; beyond, runs are refused until
-  `/data` works again. The status says it.
+  `/data` works again. The status says it. This budget is **given back at each start of the
+  module** (it lives in memory only): 2 runs per module start and per 24 hours; runs come from a
+  click or a scene, never from a timer, so a restart does not use them by itself.
+- A `/data` that is valid JSON but **without a `calls` list** (a file of another module, or a
+  damaged one) is treated as unreadable: spare budget only, read again every 10 s, never
+  overwritten. An entry of `calls` that does not read counts for 1 run, never ignored. To get out
+  of a foreign file: delete `make-state.json` in the module's `/data` folder (only a missing file
+  is an empty count).
 - A run without a clear answer (a timeout, a cut connection, a 5xx) stays counted and is **not
   tried again**: a second try could run the scenario twice. A refusal by Make (a 4xx answer)
   is counted too, since the documentation does not say that nothing ran. The run is given back
@@ -76,8 +83,14 @@ run uses. The 30-day cap is a rolling 30 days, not your Make billing month.
 - **429** (operations or credits used up, organisation paused): no scenario is run for the time
   Make gives (`Retry-After`), otherwise 60 s doubled on repeat, 6 h at most; kept across a restart.
 - **5xx**: a pause of 60 s, doubled on repeat, 6 h at most.
-- **400, 403, 422**: from the third refusal in a row of one scenario, a pause of that scenario
-  only (60 s, doubled, 6 h at most); saving the configuration or a success of the button lifts it.
+- **403** (missing scope, a plan without API access: the cause is shared by the token): from the
+  first refusal, **all** scenarios pause (60 s, doubled, 6 h at most).
+- **400, 422, 3xx and other 4xx**: from the third refusal in a row of one scenario, a pause of that
+  scenario only (60 s, doubled, 6 h at most); saving the configuration or a success of the button
+  lifts it.
+- The "Check the scenarios" button reads at most **once per 10 seconds**; the follow-up of a run
+  reads nothing while the token is refused. A follow-up that stops without a final state (steps
+  used up, dropped, zone changed) shows "follow-up stopped, state unknown".
 
 ## Limits
 

@@ -45,6 +45,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
   BUTTON_BUDGET,
+  CHECK_GAP,
   CLIENT_ERRORS,
   DAY,
   FOLLOW_STEPS,
@@ -129,6 +130,8 @@ export class App {
     this.pauseTimer = undefined;
     /** Reads (details, executions) after a 429/5xx: memory only. */
     this.readPause = { untilMono: 0, streak: 0 };
+    /** Monotonic time of the last check by the button (its reads are spaced). */
+    this.lastCheck = undefined;
     /** Requests that left (given back or not): the per-minute bound, { mono, wall }, kept in /data. */
     this.sent = [];
     /** Per scenario: 4xx in a row and, from the third, a pause of THAT scenario. Kept in /data. */
@@ -266,8 +269,14 @@ export class App {
       changed = true;
     }
     if (before && before.zone !== this.config.zone) {
-      for (const item of this.followed.values()) this.timers.clearTimeout(item.timer);
+      const slots = new Set();
+      for (const item of this.followed.values()) {
+        this.timers.clearTimeout(item.timer);
+        slots.add(item.slot);
+      }
       this.followed.clear();
+      for (const slot of slots) this.lose(slot);
+      changed = changed || slots.size > 0;
     }
     if (changed) {
       this.save();
@@ -362,6 +371,17 @@ export class App {
       return;
     }
     const data = result.status === 'ok' ? result.data : {};
+    // A file this module wrote always holds a `calls` list (and a `sent` list):
+    // valid JSON without one is not ours (or is damaged), never an empty count.
+    // Only a missing file is empty. Told apart as an unreadable one: spare
+    // budget only, read again every 10 s, never overwritten.
+    if (
+      result.status === 'ok' &&
+      (!Array.isArray(data.calls) || (data.sent !== undefined && !Array.isArray(data.sent)))
+    ) {
+      this.restore({ status: 'unreadable' });
+      return;
+    }
     const wall = this.now();
     const mono = this.monotonic();
     // The runs of the last 30 days. A future wall date (a clock behind at
@@ -370,8 +390,17 @@ export class App {
     const kept = [];
     for (const item of Array.isArray(data.calls) ? data.calls.slice(-MAX_CALLS_KEPT) : []) {
       const count = item?.n;
-      if (typeof item?.wall !== 'number' || !Number.isFinite(item.wall)) continue;
-      if (!Number.isInteger(count) || count < 1 || count > 1_000_000) continue;
+      if (
+        typeof item?.wall !== 'number' ||
+        !Number.isFinite(item.wall) ||
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > 1_000_000
+      ) {
+        // An entry that does not read still stands for one run, now: never ignored.
+        kept.push({ mono, wall, n: 1 });
+        continue;
+      }
       const age = Math.max(0, wall - item.wall);
       if (age >= MONTH) continue;
       kept.push({ mono: mono - age, wall: Math.min(item.wall, wall + MONTH), n: count });
@@ -643,6 +672,7 @@ export class App {
     if (executionId && !FINAL_STATES.includes(result.status) && this.running) {
       this.follow(ctx, executionId, startedAt);
     }
+    if (!executionId) this.lose(job.slot);
     return { execution_id: executionId, status: result.status, error: result.error };
   }
 
@@ -765,14 +795,19 @@ export class App {
       // A scenario refusing every run (400 "not active", 403, a redirect) is
       // not hammered: from the third in a row, a pause of THIS scenario, 60 s
       // doubled each time, 6 h at most. The others go on.
+      // A 403 (a missing scope, a plan without API access) is the same for
+      // every scenario: from the first one, all of them pause.
       const mono = this.monotonic();
-      const c = (this.clientErrors[slot] ??= { count: 0, untilMono: 0, untilWall: 0 });
-      c.count += 1;
-      if (c.count >= CLIENT_ERRORS) {
-        const delay = Math.min(PAUSE_MAX, PAUSE_MIN * 2 ** Math.min(c.count - CLIENT_ERRORS, 10));
-        c.untilMono = mono + delay;
-        c.untilWall = this.now() + delay;
-        this.armClientTimer(slot, delay);
+      for (const key of err.status === 403 ? SLOTS : [slot]) {
+        const c = (this.clientErrors[key] ??= { count: 0, untilMono: 0, untilWall: 0 });
+        c.count += key === slot ? 1 : 0;
+        if (err.status === 403) c.count = Math.max(c.count, CLIENT_ERRORS);
+        if (c.count >= CLIENT_ERRORS) {
+          const delay = Math.min(PAUSE_MAX, PAUSE_MIN * 2 ** Math.min(c.count - CLIENT_ERRORS, 10));
+          c.untilMono = mono + delay;
+          c.untilWall = this.now() + delay;
+          this.armClientTimer(key, delay);
+        }
       }
     }
   }
@@ -790,6 +825,7 @@ export class App {
       if (!this.running || !c?.token || c.zone !== zone || c.scenarios[slot] !== scenarioId) {
         return { status: 'UNKNOWN', why: 'stopped' };
       }
+      if (this.isTokenRefused(c.token)) return { status: 'UNKNOWN', why: 'token_refused' };
       if (this.monotonic() < this.readPause.untilMono) return { status: 'UNKNOWN', why: 'paused' };
       try {
         const out = await getExecution(
@@ -844,6 +880,7 @@ export class App {
       const [oldest, item] = this.followed.entries().next().value;
       this.timers.clearTimeout(item.timer);
       this.followed.delete(oldest);
+      this.lose(item.slot);
     }
     const item = { ...ctx, startedAt, timer: undefined, index: -1 };
     this.followed.set(executionId, item);
@@ -857,6 +894,7 @@ export class App {
       if (step === undefined) {
         this.followed.delete(executionId);
         this.logger.info(`Scenario ${ctx.slot}: still running, no longer followed`);
+        this.lose(ctx.slot);
         return;
       }
       item.timer = this.timers.setTimeout(async () => {
@@ -867,14 +905,30 @@ export class App {
         if (FINAL_STATES.includes(out.status)) {
           this.followed.delete(executionId);
           this.noteResult(ctx.slot, out);
-        } else if (out.status === 'UNKNOWN' && out.why === 'stopped') {
+        } else if (
+          out.status === 'UNKNOWN' &&
+          (out.why === 'stopped' || out.why === 'token_refused')
+        ) {
           this.followed.delete(executionId);
+          this.lose(ctx.slot);
         } else {
           next();
         }
       }, step - elapsed);
     };
     next();
+  }
+
+  /**
+   * The follow-up of a run stopped without a final state: the status says the
+   * state is unknown, never "running" for ever (unless another run of the
+   * same scenario is still followed).
+   */
+  lose(slot) {
+    if (this.results[slot]?.status !== 'RUNNING') return;
+    for (const item of this.followed.values()) if (item.slot === slot) return;
+    this.results[slot] = { status: 'UNKNOWN', errorName: '' };
+    this.publishStatus();
   }
 
   /** The end of a run: the status says it (the error's name only, never its text). */
@@ -928,6 +982,10 @@ export class App {
     if (!slots.length) {
       return lines.length ? joinAll(lines) : reasonMessage('no_scenario', T.prefix.check);
     }
+    if (this.lastCheck !== undefined && started - this.lastCheck < CHECK_GAP) {
+      return reasonMessage('too_soon', T.prefix.check);
+    }
+    this.lastCheck = started;
     let changed = false;
     for (const slot of slots) {
       const mono = this.monotonic();
