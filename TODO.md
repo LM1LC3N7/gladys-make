@@ -86,3 +86,7 @@
   one read at a time.
 - **Workflows**: `timeout-minutes: 30` added to the CI jobs (rule of the review sheet), as in
   gladys-zapier.
+
+## Next patch
+
+- Review r2 minors (`_lots/lot28/reviews/make-r2.md`, documented, no fix required): a 403 specific to one scenario pauses the others for 60 s; a foreign /data file keeps the module on the spare budget until it is deleted.
