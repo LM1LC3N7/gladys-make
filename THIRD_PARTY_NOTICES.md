@@ -14,3 +14,5 @@ public documentation (`developers.make.com/api-documentation`, OpenAPI documents
 and "Scenarios / Logs", read on 2026-12-04); nothing of it is shipped in this repository nor in
 the Docker image. No Make library or SDK is used. Using Make is subject to the terms of the user's
 account. "Make" is a name of its owner, used here only to say which service is called.
+
+Make and its logo are trademarks of Celonis s.r.o.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Celonis s.r.o..

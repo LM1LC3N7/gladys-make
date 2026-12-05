@@ -104,3 +104,5 @@ pas votre mois de facturation Make.
 - Les zones Celonis de Make ne sont pas proposées.
 - Le module ne compte que ses propres lancements ; votre tableau de bord Make montre les vraies
   opérations.
+
+Make et son logo sont des marques de Celonis s.r.o.. Cette intégration est non officielle, sans lien avec Celonis s.r.o. ni approuvée par Celonis s.r.o..

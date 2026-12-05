@@ -97,3 +97,5 @@ run uses. The 30-day cap is a rolling 30 days, not your Make billing month.
 - No events from Make to Gladys in this version (a Make webhook calling Gladys is a later idea).
 - The Celonis zones of Make are not offered.
 - The module counts its own runs only; your Make dashboard shows the real operations.
+
+Make and its logo are trademarks of Celonis s.r.o.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Celonis s.r.o..

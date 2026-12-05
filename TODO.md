@@ -30,6 +30,7 @@
 
 ## Decisions
 
+- **Logo (2026-12-05)**: allowed. make.com/en/press, make.com/brand-guidelines.pdf and make.com/make-logo-kit.zip: third parties may use the logo on non-brand backgrounds in black or white; the black RGB SVG is used unchanged on a white card.
 - **Version 0.1.0** set once by hand when leaving the template (package, lock file, manifest,
   image tag `ghcr.io/lm1lc3n7/gladys-make:0.1.0`); the User-Agent reads package.json; the Release
   workflow owns the version from now on.

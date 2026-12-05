@@ -39,3 +39,5 @@ to check.
 
 Apache-2.0 (see `LICENSE` and `THIRD_PARTY_NOTICES.md`). "Make" is a name of its owner, used only
 to say which service is called.
+
+Make and its logo are trademarks of Celonis s.r.o.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Celonis s.r.o..
