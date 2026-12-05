@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-05
+
 ### Changed
 
 - Cover: the official logo of Make (with its trademark notice)
@@ -37,5 +39,6 @@ the notes of the version's GitHub Release.
   nothing with a refused token and shows "follow-up stopped, state unknown" when it
   ends without a final state.
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-make/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/LM1LC3N7/gladys-make/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/LM1LC3N7/gladys-make/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/LM1LC3N7/gladys-make/releases/tag/v0.1.1
